@@ -2,9 +2,8 @@
 
 ## Short description: 
 sRGB complementary colors in sRGB-Color-Wheel, CIE 1931 diagram and Oklch color space.
-
-## A screenshot of the interactive html tool is availabe in the file:
-srgb-complementary-color_v007_v20261203.png
+The interactive HTML file is for download and can be used locally without internet access.
+A static screenshot of the interactive HTML tool is availabe in the PNG file.
 
 ## Long description:
 A complementary color to a certain color given with sRGB coordinates (r, g, b) can be roughly estimated with (1-r, 1-g, 1-b).
@@ -23,9 +22,7 @@ fully saturated colors up to white are displayed in the sRGB triangle.
 Move the HSL slider and you see in all diagrams what happens to the border 
 of out-of-gamut complementary colors.
 
-The html file is for download and can be used locally without internet access.
-
-I hope this html page is self eplaining.
+I hope this html tool is self eplaining.
 Thank you for any feedback.
 
 Rudolf Eyberg
