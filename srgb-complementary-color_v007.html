@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sRGB Color Wheel, CIE 1931 & Oklch complement (in/out-of-gamut)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111317;
+      --panel: #191d24;
+      --subpanel: #13161c;
+      --border: #2c333f;
+      --text: #eef1f6;
+      --muted: #98a2b3;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      max-width: 1120px;
+      width: 100%;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+      font-weight: 650;
+    }
+
+    p.subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.2fr 1.5fr auto;
+      gap: 14px;
+      align-items: center;
+      background: var(--subpanel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .controls-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .inputs-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field input[type="text"],
+    .field input[type="number"] {
+      background: #1b2029;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .field input[type="text"]:focus,
+    .field input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    .field input.invalid {
+      border-color: #fb7185;
+    }
+
+    .field input[type="text"] {
+      width: 92px;
+    }
+
+    .field input[type="number"] {
+      width: 62px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .plots-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 1120px) {
+      .plots-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .plots-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .plot-card {
+      background: var(--subpanel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .plot-title {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .plot-toggle {
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .view-button {
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #1b2029;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+
+    .view-button[hidden] {
+      display: none;
+    }
+
+    canvas#oklch.is-3d {
+      cursor: grab;
+    }
+
+    canvas#oklch.is-3d.dragging {
+      cursor: grabbing;
+    }
+
+    canvas#oklch.point-hovered {
+      cursor: grab;
+    }
+
+    canvas#oklch.dragging {
+      cursor: grabbing;
+    }
+
+    .plot-hint {
+      font-size: 0.76rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 460px;
+      aspect-ratio: 1 / 1;
+      display: block;
+      cursor: crosshair;
+      border-radius: 10px;
+    }
+
+    canvas#wheel {
+      border-radius: 50%;
+      box-shadow: 0 0 0 1px var(--border);
+    }
+
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .inspector-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .swatch-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--subpanel);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .swatch-color {
+      height: 44px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .swatch-meta {
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    .swatch-meta span {
+      display: block;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .badge.ok {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+    }
+
+    .badge.oog {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+    }
+
+    .badge.mapped {
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+    }
+
+    .legend-bar {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch-line {
+      width: 16px;
+      height: 2px;
+      background: #fff;
+      box-shadow: 0 0 0 1px #000;
+      display: inline-block;
+    }
+
+    .swatch-dash {
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed #94a3b8;
+      display: inline-block;
+    }
+
+    .marker-circle {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: rgba(0, 0, 0, 0.5);
+      display: inline-block;
+    }
+
+    .marker-diamond {
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      border: 1.5px solid #fff;
+      background: #fb7185;
+      display: inline-block;
+    }
+
+    .marker-square {
+      width: 8px;
+      height: 8px;
+      border: 1.5px solid #fff;
+      background: #38bdf8;
+      display: inline-block;
+    }
+
+    .page-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 14px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .page-footer a {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>sRGB Color Wheel, CIE 1931 & Oklch Complement (in/out-of-gamut)</h1>
+    <p class="subtitle">
+      Enter any <strong>Hex</strong> or <strong>RGB</strong> color, drag the lightness slider, or click either plot.
+      Both views highlight the exact boundary curve where 180° Oklab complements leave the sRGB gamut.
+    </p>
+
+    <div class="controls-bar">
+      <div class="slider-wrap">
+        <div class="slider-header">
+          <label for="lightness">HSL Lightness (L)</label>
+          <span id="lightnessVal">50%</span>
+        </div>
+        <input id="lightness" type="range" min="1" max="99" value="50" />
+      </div>
+
+      <div class="inputs-wrap">
+        <div class="field">
+          <label for="hexInput">Hex</label>
+          <input id="hexInput" type="text" value="#FF0000" maxlength="7" spellcheck="false" />
+        </div>
+        <div class="field">
+          <label for="rInput">R (0-255)</label>
+          <input id="rInput" type="number" min="0" max="255" value="255" />
+        </div>
+        <div class="field">
+          <label for="gInput">G (0-255)</label>
+          <input id="gInput" type="number" min="0" max="255" value="0" />
+        </div>
+        <div class="field">
+          <label for="bInput">B (0-255)</label>
+          <input id="bInput" type="number" min="0" max="255" value="0" />
+        </div>
+      </div>
+
+      <label class="checkbox-row">
+        <input id="shadeOog" type="checkbox" checked />
+        Dim out-of-gamut zone
+      </label>
+    </div>
+
+    <div class="plots-grid">
+      <div class="plot-card">
+        <div class="plot-title">
+          <span>sRGB Color Wheel (HSL Slice)</span>
+          <span class="plot-hint">Click/drag to pick color</span>
+        </div>
+        <canvas id="wheel" width="480" height="480"></canvas>
+      </div>
+
+      <div class="plot-card">
+        <div class="plot-title">
+          <span>CIE 1931 (x, y) Chromaticity Slice</span>
+          <span class="plot-hint">Click/drag inside sRGB triangle</span>
+        </div>
+        <canvas id="cie" width="480" height="480"></canvas>
+      </div>
+
+      <div class="plot-card">
+        <div class="plot-title">
+          <span id="oklchTitle">Oklch (a, b) Slice</span>
+          <label class="checkbox-row plot-toggle">
+            <input id="showOklch3d" type="checkbox" />
+            3D gamut + L slice
+          </label>
+          <button id="oklchTopView" class="view-button" type="button" hidden>Top view</button>
+          <span id="oklchHint" class="plot-hint">Fixed at selected Oklch lightness</span>
+        </div>
+        <canvas id="oklch" width="480" height="480"></canvas>
+      </div>
+    </div>
+
+    <div class="inspector-grid">
+      <div class="swatch-box">
+        <div id="baseSwatch" class="swatch-color" style="background:#ff0000;"></div>
+        <div class="swatch-meta">
+          <strong>1. Selected sRGB Color</strong>
+          <span id="baseSrgb">sRGB: (255, 0, 0) · #FF0000</span>
+          <span id="baseHsl">HSL: 0°, 100%, 50%</span>
+          <span id="baseOklch">Oklch: —</span>
+          <span id="baseXy">CIE xy: (0.6400, 0.3300)</span>
+        </div>
+      </div>
+
+      <div class="swatch-box">
+        <div id="compSwatch" class="swatch-color" style="background:#009397;">CLIPPED</div>
+        <div class="swatch-meta">
+          <strong>2. Raw 180° Oklab Opposite</strong>
+          <span id="compSrgb">sRGB: (0, 0, 0) · #009397</span>
+          <span id="compHsl">HSL: —</span>
+          <span id="compOklch">Oklch (raw): —</span>
+          <span id="compXy">CIE xy: (0.1419, 0.3249)</span>
+          <span id="compStatus" class="badge oog">Out of sRGB Gamut</span>
+        </div>
+      </div>
+
+      <div class="swatch-box">
+        <div id="mappedSwatch" class="swatch-color" style="background:#009e9f;"></div>
+        <div class="swatch-meta">
+          <strong>3. Gamut-Mapped Complement</strong>
+          <span id="mappedSrgb">sRGB: (0, 0, 0) · #009E9F</span>
+          <span id="mappedHsl">HSL: —</span>
+          <span id="mappedOklch">Oklch: —</span>
+          <span id="mappedXy">CIE xy: (0.2248, 0.3292)</span>
+          <span id="mappedStatus" class="badge mapped">Chroma Reduced (In Gamut)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend-bar">
+      <div class="legend-item"><span class="swatch-line"></span> Oklab In-Gamut Complement Border</div>
+      <div class="legend-item"><span class="swatch-dash"></span> sRGB Triangle (CIE 1931)</div>
+      <div class="legend-item"><span class="marker-circle"></span> Selected Color</div>
+      <div class="legend-item"><span class="marker-diamond"></span> Raw 180° Oklab Opposite</div>
+      <div class="legend-item"><span class="marker-square"></span> Gamut-Mapped Complement</div>
+    </div>
+
+    <footer class="page-footer">
+      <span>Dr. Rudolf Eyberg</span>
+      <a href="https://www.mtlc.eu" target="_blank" rel="noopener noreferrer">www.mtlc.eu</a>
+      <span>file: srgb-complementary-color.html</span>
+      <span>version: <time datetime="2026-12-03">2026-12-03</time></span>
+    </footer>
+  </div>
+
+  <script>
+    const wheelCanvas = document.getElementById("wheel");
+    const wCtx = wheelCanvas.getContext("2d");
+    const cieCanvas = document.getElementById("cie");
+    const cCtx = cieCanvas.getContext("2d");
+    const oklchCanvas = document.getElementById("oklch");
+    const oCtx = oklchCanvas.getContext("2d");
+
+    const lightnessSlider = document.getElementById("lightness");
+    const lightnessVal = document.getElementById("lightnessVal");
+    const shadeOogCheckbox = document.getElementById("shadeOog");
+    const oklch3dCheckbox = document.getElementById("showOklch3d");
+    const oklchHint = document.getElementById("oklchHint");
+    const oklchTitle = document.getElementById("oklchTitle");
+    const oklchTopViewButton = document.getElementById("oklchTopView");
+
+    const hexInput = document.getElementById("hexInput");
+    const rInput = document.getElementById("rInput");
+    const gInput = document.getElementById("gInput");
+    const bInput = document.getElementById("bInput");
+
+    const baseSwatch = document.getElementById("baseSwatch");
+    const baseSrgbEl = document.getElementById("baseSrgb");
+    const baseHslEl = document.getElementById("baseHsl");
+    const baseOklchEl = document.getElementById("baseOklch");
+    const baseXyEl = document.getElementById("baseXy");
+
+    const compSwatch = document.getElementById("compSwatch");
+    const compSrgbEl = document.getElementById("compSrgb");
+    const compHslEl = document.getElementById("compHsl");
+    const compOklchEl = document.getElementById("compOklch");
+    const compXyEl = document.getElementById("compXy");
+    const compStatusEl = document.getElementById("compStatus");
+
+    const mappedSwatch = document.getElementById("mappedSwatch");
+    const mappedSrgbEl = document.getElementById("mappedSrgb");
+    const mappedHslEl = document.getElementById("mappedHsl");
+    const mappedOklchEl = document.getElementById("mappedOklch");
+    const mappedXyEl = document.getElementById("mappedXy");
+    const mappedStatusEl = document.getElementById("mappedStatus");
+
+    const SIZE = wheelCanvas.width;
+    const W_CENTER = SIZE / 2;
+    const W_RADIUS = SIZE / 2 - 12;
+    const OKLCH_MAX_CHROMA = 0.4;
+    const OKLCH_3D_SCALE = 430;
+
+    const CIE_PAD = 36;
+    const CIE_X_MAX = 0.78;
+    const CIE_Y_MAX = 0.88;
+    const cieColorCanvas = document.createElement("canvas");
+    cieColorCanvas.width = SIZE;
+    cieColorCanvas.height = SIZE;
+    const cieColorCtx = cieColorCanvas.getContext("2d");
+    let cieColorFieldReady = false;
+
+    let selectedHue = 0;
+    let selectedSat = 1;
+    let currentOklchInfo = null;
+    let oklchYaw = -0.65;
+    let oklchPitch = 0.42;
+
+    // CIE 1931 2-degree spectral locus coordinates (380nm - 700nm)
+    const SPECTRAL_LOCUS = [
+      [380, 0.1741, 0.0050], [390, 0.1738, 0.0049], [400, 0.1733, 0.0048],
+      [410, 0.1726, 0.0048], [420, 0.1714, 0.0051], [430, 0.1689, 0.0069],
+      [440, 0.1644, 0.0109], [450, 0.1566, 0.0177], [460, 0.1440, 0.0297],
+      [470, 0.1241, 0.0578], [480, 0.0913, 0.1327], [490, 0.0454, 0.2950],
+      [500, 0.0082, 0.5384], [510, 0.0139, 0.7502], [520, 0.0743, 0.8338],
+      [530, 0.1547, 0.8059], [540, 0.2296, 0.7543], [550, 0.3016, 0.6923],
+      [560, 0.3731, 0.6245], [570, 0.4441, 0.5547], [580, 0.5125, 0.4866],
+      [590, 0.5752, 0.4242], [600, 0.6270, 0.3725], [610, 0.6658, 0.3340],
+      [620, 0.6915, 0.3083], [630, 0.7079, 0.2920], [640, 0.7190, 0.2809],
+      [650, 0.7260, 0.2740], [660, 0.7300, 0.2700], [680, 0.7334, 0.2666],
+      [700, 0.7347, 0.2653]
+    ];
+
+    // --- Color Space Conversions ---
+
+    function hslToSrgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r1 = 0, g1 = 0, b1 = 0;
+
+      if (h < 60)       { r1 = c; g1 = x; b1 = 0; }
+      else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+      else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+      else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+      else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+      else              { r1 = c; g1 = 0; b1 = x; }
+
+      return [r1 + m, g1 + m, b1 + m];
+    }
+
+    function srgbToHsl(r, g, b) {
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const l = (max + min) / 2;
+      const d = max - min;
+
+      if (d < 1e-7) return [0, 0, l];
+
+      const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      let h = 0;
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+
+      return [h, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, l))];
+    }
+
+    function srgbToLinear(c) {
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    function linearToSrgb(c) {
+      return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+    }
+
+    function linearSrgbToXyz(r, g, b) {
+      const X = 0.4124564 * r + 0.3575761 * g + 0.1804375 * b;
+      const Y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+      const Z = 0.0193339 * r + 0.1191920 * g + 0.9503041 * b;
+      return [X, Y, Z];
+    }
+
+    function xyzToXy(X, Y, Z) {
+      const sum = X + Y + Z;
+      if (sum <= 1e-9) return [0.3127, 0.3290];
+      return [X / sum, Y / sum];
+    }
+
+    function xyToLinearSrgb(x, y) {
+      if (y <= 1e-6) return [-1, -1, -1];
+      const X = x / y;
+      const Y = 1.0;
+      const Z = (1 - x - y) / y;
+      const r =  3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z;
+      const g = -0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z;
+      const b =  0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z;
+      return [r, g, b];
+    }
+
+    function linearSrgbToOklab(r, g, b) {
+      const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+      const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+      const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+
+      const l_ = Math.cbrt(l);
+      const m_ = Math.cbrt(m);
+      const s_ = Math.cbrt(s);
+
+      return [
+        0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+        1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+        0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+      ];
+    }
+
+    function oklabToLinearSrgb(L, a, b) {
+      const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+      const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+      const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+
+      const l = l_ * l_ * l_;
+      const m = m_ * m_ * m_;
+      const s = s_ * s_ * s_;
+
+      return [
+        +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+      ];
+    }
+
+    function isLinearInGamut(lr, lg, lb, eps = 1e-4) {
+      return (
+        lr >= -eps && lr <= 1 + eps &&
+        lg >= -eps && lg <= 1 + eps &&
+        lb >= -eps && lb <= 1 + eps
+      );
+    }
+
+    function gamutMapOklabChroma(L, targetA, targetB) {
+      const rawLin = oklabToLinearSrgb(L, targetA, targetB);
+      if (isLinearInGamut(rawLin[0], rawLin[1], rawLin[2])) {
+        return {
+          linear: rawLin,
+          scale: 1.0
+        };
+      }
+      let lo = 0.0;
+      let hi = 1.0;
+      for (let i = 0; i < 20; i++) {
+        const mid = (lo + hi) * 0.5;
+        const testLin = oklabToLinearSrgb(L, targetA * mid, targetB * mid);
+        if (isLinearInGamut(testLin[0], testLin[1], testLin[2], 1e-5)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      return {
+        linear: oklabToLinearSrgb(L, targetA * lo, targetB * lo),
+        scale: lo
+      };
+    }
+
+    function getComplementAnalysis(h, s, l) {
+      const [sr, sg, sb] = hslToSrgb(h, s, l);
+      const lr = srgbToLinear(sr);
+      const lg = srgbToLinear(sg);
+      const lb = srgbToLinear(sb);
+
+      const [X, Y, Z] = linearSrgbToXyz(lr, lg, lb);
+      const baseXy = xyzToXy(X, Y, Z);
+
+      const [L, a, b] = linearSrgbToOklab(lr, lg, lb);
+      const [clr, clg, clb] = oklabToLinearSrgb(L, -a, -b);
+      const inGamut = isLinearInGamut(clr, clg, clb);
+
+      const [cX, cY, cZ] = linearSrgbToXyz(clr, clg, clb);
+      const compXy = xyzToXy(cX, cY, cZ);
+
+      const compSrgbClamped = [
+        linearToSrgb(Math.min(1, Math.max(0, clr))),
+        linearToSrgb(Math.min(1, Math.max(0, clg))),
+        linearToSrgb(Math.min(1, Math.max(0, clb)))
+      ];
+
+      const mapped = gamutMapOklabChroma(L, -a, -b);
+      const mappedSrgb = [
+        Math.min(1, Math.max(0, linearToSrgb(Math.max(0, mapped.linear[0])))),
+        Math.min(1, Math.max(0, linearToSrgb(Math.max(0, mapped.linear[1])))),
+        Math.min(1, Math.max(0, linearToSrgb(Math.max(0, mapped.linear[2]))))
+      ];
+      const [mX, mY, mZ] = linearSrgbToXyz(mapped.linear[0], mapped.linear[1], mapped.linear[2]);
+      const mappedXy = xyzToXy(mX, mY, mZ);
+      const mappedOklab = linearSrgbToOklab(mapped.linear[0], mapped.linear[1], mapped.linear[2]);
+      const mappedHsl = srgbToHsl(mappedSrgb[0], mappedSrgb[1], mappedSrgb[2]);
+
+      return {
+        baseSrgb: [sr, sg, sb],
+        baseXy,
+        baseOklab: [L, a, b],
+        compSrgbClamped,
+        compXy,
+        compOklab: [L, -a, -b],
+        inGamut,
+        mappedSrgb,
+        mappedXy,
+        mappedOklab,
+        mappedHsl,
+        chromaScale: mapped.scale
+      };
+    }
+
+    function findMaxValidSaturation(h, l) {
+      let lo = 0;
+      let hi = 1;
+      for (let i = 0; i < 18; i++) {
+        const mid = (lo + hi) * 0.5;
+        const [sr, sg, sb] = hslToSrgb(h, mid, l);
+        const [L, a, b] = linearSrgbToOklab(srgbToLinear(sr), srgbToLinear(sg), srgbToLinear(sb));
+        const [clr, clg, clb] = oklabToLinearSrgb(L, -a, -b);
+        if (isLinearInGamut(clr, clg, clb)) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    }
+
+    function toHex(rgb) {
+      return (
+        "#" +
+        rgb
+          .map((v) =>
+            Math.round(Math.min(1, Math.max(0, v)) * 255)
+              .toString(16)
+              .padStart(2, "0")
+          )
+          .join("")
+          .toUpperCase()
+      );
+    }
+
+    function toRgb255(rgb) {
+      return rgb.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255));
+    }
+
+    function formatHsl([h, s, l]) {
+      return `${Math.round(h)}°, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%`;
+    }
+
+    function formatOklch([L, a, b]) {
+      const chroma = Math.hypot(a, b);
+      const hue = chroma < 1e-6 ? "—" : `${((Math.atan2(b, a) * 180 / Math.PI + 360) % 360).toFixed(1)}°`;
+      return `${L.toFixed(3)} ${chroma.toFixed(3)} ${hue}`;
+    }
+
+    function syncInputsFromSelection(baseSrgb, l) {
+      const [r255, g255, b255] = toRgb255(baseSrgb);
+      const hex = toHex(baseSrgb);
+
+      if (document.activeElement !== hexInput) {
+        hexInput.value = hex;
+        hexInput.classList.remove("invalid");
+      }
+      if (document.activeElement !== rInput) rInput.value = r255;
+      if (document.activeElement !== gInput) gInput.value = g255;
+      if (document.activeElement !== bInput) bInput.value = b255;
+
+      const lPct = Math.round(l * 100);
+      lightnessSlider.value = lPct;
+      lightnessVal.textContent = `${lPct}%`;
+    }
+
+    function updateInspector(info, l) {
+      syncInputsFromSelection(info.baseSrgb, l);
+
+      const baseHex = toHex(info.baseSrgb);
+      const [br, bg, bb] = toRgb255(info.baseSrgb);
+      baseSwatch.style.backgroundColor = baseHex;
+      baseSrgbEl.textContent = `sRGB: (${br}, ${bg}, ${bb}) · ${baseHex}`;
+      baseHslEl.textContent = `HSL: ${formatHsl([selectedHue, selectedSat, l])}`;
+      baseOklchEl.textContent = `Oklch: ${formatOklch(info.baseOklab)}`;
+      baseXyEl.textContent = `CIE xy: (${info.baseXy[0].toFixed(4)}, ${info.baseXy[1].toFixed(4)})`;
+
+      const compHex = toHex(info.compSrgbClamped);
+      const [cr, cg, cb] = toRgb255(info.compSrgbClamped);
+      const compHsl = srgbToHsl(...info.compSrgbClamped);
+      compSwatch.style.backgroundColor = compHex;
+      compSwatch.textContent = info.inGamut ? "" : "CLIPPED";
+      compSwatch.style.color = l > 0.6 ? "#000" : "#fff";
+      compSrgbEl.textContent = `sRGB: (${cr}, ${cg}, ${cb}) · ${compHex}`;
+      compHslEl.textContent = `HSL: ${formatHsl(compHsl)}`;
+      compSrgbEl.style.color = info.inGamut ? "" : "#fb7185";
+      compHslEl.style.color = info.inGamut ? "" : "#fb7185";
+      compOklchEl.textContent = `Oklch (raw): ${formatOklch(info.compOklab)}`;
+      compXyEl.textContent = `CIE xy: (${info.compXy[0].toFixed(4)}, ${info.compXy[1].toFixed(4)})`;
+
+      if (info.inGamut) {
+        compStatusEl.textContent = "In sRGB Gamut";
+        compStatusEl.className = "badge ok";
+      } else {
+        compStatusEl.textContent = "Out of sRGB Gamut";
+        compStatusEl.className = "badge oog";
+      }
+
+      const mappedHex = toHex(info.mappedSrgb);
+      const [mr, mg, mb] = toRgb255(info.mappedSrgb);
+      mappedSwatch.style.backgroundColor = mappedHex;
+      mappedSrgbEl.textContent = `sRGB: (${mr}, ${mg}, ${mb}) · ${mappedHex}`;
+      mappedHslEl.textContent = `HSL: ${formatHsl(info.mappedHsl)}`;
+      mappedOklchEl.textContent = `Oklch: ${formatOklch(info.mappedOklab)}`;
+      mappedXyEl.textContent = `CIE xy: (${info.mappedXy[0].toFixed(4)}, ${info.mappedXy[1].toFixed(4)})`;
+
+      if (info.inGamut) {
+        mappedStatusEl.textContent = "Identical (100% Chroma)";
+        mappedStatusEl.className = "badge ok";
+      } else {
+        mappedStatusEl.textContent = `Chroma Scaled ${(info.chromaScale * 100).toFixed(0)}%`;
+        mappedStatusEl.className = "badge mapped";
+      }
+    }
+
+    // --- CIE 1931 Coordinate Mapping ---
+
+    function xyToCanvas(x, y) {
+      const plotW = SIZE - CIE_PAD * 1.5;
+      const plotH = SIZE - CIE_PAD * 1.5;
+      const px = CIE_PAD + (x / CIE_X_MAX) * plotW;
+      const py = SIZE - CIE_PAD - (y / CIE_Y_MAX) * plotH;
+      return [px, py];
+    }
+
+    function canvasToXy(px, py) {
+      const plotW = SIZE - CIE_PAD * 1.5;
+      const plotH = SIZE - CIE_PAD * 1.5;
+      const x = ((px - CIE_PAD) / plotW) * CIE_X_MAX;
+      const y = ((SIZE - CIE_PAD - py) / plotH) * CIE_Y_MAX;
+      return [x, y];
+    }
+
+    function ensureCieColorField() {
+      if (cieColorFieldReady) return;
+
+      const image = cieColorCtx.createImageData(SIZE, SIZE);
+      for (let py = 0; py < SIZE; py++) {
+        for (let px = 0; px < SIZE; px++) {
+          const [x, y] = canvasToXy(px + 0.5, py + 0.5);
+          const [lr, lg, lb] = xyToLinearSrgb(x, y);
+          const maxChannel = Math.max(lr, lg, lb);
+          if (lr < -1e-4 || lg < -1e-4 || lb < -1e-4 || maxChannel <= 1e-9) continue;
+
+          const index = (py * SIZE + px) * 4;
+          image.data[index] = Math.round(linearToSrgb(Math.max(0, lr) / maxChannel) * 255);
+          image.data[index + 1] = Math.round(linearToSrgb(Math.max(0, lg) / maxChannel) * 255);
+          image.data[index + 2] = Math.round(linearToSrgb(Math.max(0, lb) / maxChannel) * 255);
+          image.data[index + 3] = 255;
+        }
+      }
+      cieColorCtx.putImageData(image, 0, 0);
+      cieColorFieldReady = true;
+    }
+
+    // --- Render Both Plots ---
+
+    function drawAll() {
+      const l = Number(lightnessSlider.value) / 100;
+      const dimOog = shadeOogCheckbox.checked;
+
+      const steps = 360;
+      const thresholds = new Float32Array(steps);
+      for (let deg = 0; deg < steps; deg++) {
+        thresholds[deg] = findMaxValidSaturation(deg, l);
+      }
+
+      const info = getComplementAnalysis(selectedHue, selectedSat, l);
+
+      drawWheel(l, dimOog, thresholds, info);
+      drawCie1931(l, dimOog, thresholds, info);
+      drawOklch(info);
+      updateInspector(info, l);
+    }
+
+    function drawWheel(l, dimOog, thresholds, info) {
+      const steps = 360;
+      const img = wCtx.createImageData(SIZE, SIZE);
+      const data = img.data;
+
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          const dx = x - W_CENTER;
+          const dy = W_CENTER - y;
+          const dist = Math.hypot(dx, dy);
+          const idx = (y * SIZE + x) * 4;
+
+          if (dist > W_RADIUS) {
+            data[idx + 3] = 0;
+            continue;
+          }
+
+          const sat = dist / W_RADIUS;
+          let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+          if (deg < 0) deg += 360;
+
+          const d0 = Math.floor(deg) % steps;
+          const d1 = (d0 + 1) % steps;
+          const frac = deg - Math.floor(deg);
+          const maxSat = thresholds[d0] * (1 - frac) + thresholds[d1] * frac;
+
+          let [r, g, b] = hslToSrgb(deg, sat, l);
+          if (dimOog && sat > maxSat) {
+            r *= 0.6;
+            g *= 0.6;
+            b *= 0.6;
+          }
+
+          data[idx] = Math.round(r * 255);
+          data[idx + 1] = Math.round(g * 255);
+          data[idx + 2] = Math.round(b * 255);
+          data[idx + 3] = 255;
+        }
+      }
+
+      wCtx.putImageData(img, 0, 0);
+
+      wCtx.beginPath();
+      wCtx.arc(W_CENTER, W_CENTER, W_RADIUS, 0, Math.PI * 2);
+      wCtx.strokeStyle = "rgba(255,255,255,0.28)";
+      wCtx.lineWidth = 1.5;
+      wCtx.stroke();
+
+      wCtx.save();
+      wCtx.beginPath();
+      for (let deg = 0; deg <= steps; deg++) {
+        const d = deg % steps;
+        const rad = (d * Math.PI) / 180;
+        const rPx = thresholds[d] * W_RADIUS;
+        const px = W_CENTER + rPx * Math.cos(rad);
+        const py = W_CENTER - rPx * Math.sin(rad);
+        if (deg === 0) wCtx.moveTo(px, py);
+        else wCtx.lineTo(px, py);
+      }
+      wCtx.closePath();
+      wCtx.strokeStyle = "rgba(0,0,0,0.75)";
+      wCtx.lineWidth = 4;
+      wCtx.stroke();
+      wCtx.strokeStyle = "#ffffff";
+      wCtx.lineWidth = 2;
+      wCtx.stroke();
+      wCtx.restore();
+
+      const selRad = (selectedHue * Math.PI) / 180;
+      const sx = W_CENTER + selectedSat * W_RADIUS * Math.cos(selRad);
+      const sy = W_CENTER - selectedSat * W_RADIUS * Math.sin(selRad);
+
+      const [mH, mS] = info.mappedHsl;
+      const mRad = (mH * Math.PI) / 180;
+      const mx = W_CENTER + mS * W_RADIUS * Math.cos(mRad);
+      const my = W_CENTER - mS * W_RADIUS * Math.sin(mRad);
+
+      wCtx.save();
+      wCtx.beginPath();
+      wCtx.moveTo(sx, sy);
+      wCtx.lineTo(mx, my);
+      wCtx.setLineDash([4, 4]);
+      wCtx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      wCtx.lineWidth = 1.5;
+      wCtx.stroke();
+      wCtx.restore();
+
+      wCtx.beginPath();
+      wCtx.arc(sx, sy, 6, 0, Math.PI * 2);
+      wCtx.fillStyle = "rgba(0,0,0,0.45)";
+      wCtx.fill();
+      wCtx.lineWidth = 2;
+      wCtx.strokeStyle = "#ffffff";
+      wCtx.stroke();
+
+      wCtx.save();
+      wCtx.translate(mx, my);
+      if (info.inGamut) {
+        wCtx.rotate(Math.PI / 4);
+        wCtx.fillStyle = "#fb7185";
+      } else {
+        wCtx.fillStyle = "#38bdf8";
+      }
+      wCtx.strokeStyle = "#ffffff";
+      wCtx.lineWidth = 1.8;
+      wCtx.fillRect(-4.5, -4.5, 9, 9);
+      wCtx.strokeRect(-4.5, -4.5, 9, 9);
+      wCtx.restore();
+    }
+
+    function drawCie1931(l, dimOog, thresholds, info) {
+      cCtx.clearRect(0, 0, SIZE, SIZE);
+      cCtx.fillStyle = "#0e1116";
+      cCtx.fillRect(0, 0, SIZE, SIZE);
+
+      cCtx.strokeStyle = "rgba(255,255,255,0.07)";
+      cCtx.lineWidth = 1;
+      cCtx.font = "11px ui-monospace, monospace";
+      cCtx.fillStyle = "#7b8494";
+
+      for (let gx = 0; gx <= 0.7; gx += 0.1) {
+        const [px, py0] = xyToCanvas(gx, 0);
+        const [, py1] = xyToCanvas(gx, CIE_Y_MAX);
+        cCtx.beginPath();
+        cCtx.moveTo(px, py0);
+        cCtx.lineTo(px, py1);
+        cCtx.stroke();
+        cCtx.fillText(gx.toFixed(1), px - 9, py0 + 15);
+      }
+
+      for (let gy = 0; gy <= 0.8; gy += 0.1) {
+        const [px0, py] = xyToCanvas(0, gy);
+        const [px1] = xyToCanvas(CIE_X_MAX, gy);
+        cCtx.beginPath();
+        cCtx.moveTo(px0, py);
+        cCtx.lineTo(px1, py);
+        cCtx.stroke();
+        if (gy > 0.01) cCtx.fillText(gy.toFixed(1), px0 - 26, py + 4);
+      }
+
+      cCtx.save();
+      cCtx.beginPath();
+      SPECTRAL_LOCUS.forEach(([, sx, sy], idx) => {
+        const [px, py] = xyToCanvas(sx, sy);
+        if (idx === 0) cCtx.moveTo(px, py);
+        else cCtx.lineTo(px, py);
+      });
+      cCtx.closePath();
+      cCtx.fillStyle = "rgba(255, 255, 255, 0.04)";
+      cCtx.fill();
+      cCtx.strokeStyle = "#4b5563";
+      cCtx.lineWidth = 1.5;
+      cCtx.stroke();
+      cCtx.restore();
+
+      const steps = 360;
+      const outerPts = [];
+      const innerPts = [];
+      for (let deg = 0; deg < steps; deg++) {
+        const [srO, sgO, sbO] = hslToSrgb(deg, 1.0, l);
+        const [XO, YO, ZO] = linearSrgbToXyz(srgbToLinear(srO), srgbToLinear(sgO), srgbToLinear(sbO));
+        const [xO, yO] = xyzToXy(XO, YO, ZO);
+        outerPts.push(xyToCanvas(xO, yO));
+
+        const sMax = thresholds[deg];
+        const [srI, sgI, sbI] = hslToSrgb(deg, sMax, l);
+        const [XI, YI, ZI] = linearSrgbToXyz(srgbToLinear(srI), srgbToLinear(sgI), srgbToLinear(sbI));
+        const [xI, yI] = xyzToXy(XI, YI, ZI);
+        innerPts.push(xyToCanvas(xI, yI));
+      }
+
+      const srgbTri = [
+        xyToCanvas(0.64, 0.33),
+        xyToCanvas(0.30, 0.60),
+        xyToCanvas(0.15, 0.06)
+      ];
+      ensureCieColorField();
+
+      cCtx.save();
+      cCtx.beginPath();
+      srgbTri.forEach(([px, py], i) => (i === 0 ? cCtx.moveTo(px, py) : cCtx.lineTo(px, py)));
+      cCtx.closePath();
+      cCtx.clip();
+      cCtx.globalAlpha = dimOog ? 190 / 255 : 235 / 255;
+      cCtx.drawImage(cieColorCanvas, 0, 0);
+      cCtx.globalAlpha = 1;
+
+      cCtx.beginPath();
+      innerPts.forEach(([px, py], i) => (i === 0 ? cCtx.moveTo(px, py) : cCtx.lineTo(px, py)));
+      cCtx.closePath();
+      cCtx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      cCtx.fill();
+      cCtx.restore();
+
+      cCtx.beginPath();
+      outerPts.forEach(([px, py], i) => (i === 0 ? cCtx.moveTo(px, py) : cCtx.lineTo(px, py)));
+      cCtx.closePath();
+      cCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      cCtx.lineWidth = 1.2;
+      cCtx.stroke();
+
+      cCtx.save();
+      cCtx.beginPath();
+      srgbTri.forEach(([px, py], i) => (i === 0 ? cCtx.moveTo(px, py) : cCtx.lineTo(px, py)));
+      cCtx.closePath();
+      cCtx.setLineDash([4, 4]);
+      cCtx.strokeStyle = "#94a3b8";
+      cCtx.lineWidth = 1.2;
+      cCtx.stroke();
+      cCtx.restore();
+
+      cCtx.save();
+      cCtx.beginPath();
+      innerPts.forEach(([px, py], i) => (i === 0 ? cCtx.moveTo(px, py) : cCtx.lineTo(px, py)));
+      cCtx.closePath();
+      cCtx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+      cCtx.lineWidth = 3.5;
+      cCtx.stroke();
+      cCtx.strokeStyle = "#ffffff";
+      cCtx.lineWidth = 1.8;
+      cCtx.stroke();
+      cCtx.restore();
+
+      const [bx, by] = xyToCanvas(info.baseXy[0], info.baseXy[1]);
+      const [cx, cy] = xyToCanvas(info.compXy[0], info.compXy[1]);
+      const [mx, my] = xyToCanvas(info.mappedXy[0], info.mappedXy[1]);
+
+      cCtx.save();
+      cCtx.beginPath();
+      cCtx.moveTo(bx, by);
+      cCtx.lineTo(cx, cy);
+      cCtx.setLineDash([4, 3]);
+      cCtx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      cCtx.lineWidth = 1.5;
+      cCtx.stroke();
+      cCtx.restore();
+
+      if (!info.inGamut) {
+        cCtx.save();
+        cCtx.beginPath();
+        cCtx.moveTo(cx, cy);
+        cCtx.lineTo(mx, my);
+        cCtx.strokeStyle = "#38bdf8";
+        cCtx.lineWidth = 1.6;
+        cCtx.stroke();
+        cCtx.restore();
+      }
+
+      cCtx.beginPath();
+      cCtx.arc(bx, by, 5.5, 0, Math.PI * 2);
+      cCtx.fillStyle = "#111";
+      cCtx.fill();
+      cCtx.strokeStyle = "#ffffff";
+      cCtx.lineWidth = 2;
+      cCtx.stroke();
+
+      cCtx.save();
+      cCtx.translate(cx, cy);
+      cCtx.rotate(Math.PI / 4);
+      cCtx.fillStyle = "#fb7185";
+      cCtx.strokeStyle = "#ffffff";
+      cCtx.lineWidth = 1.5;
+      cCtx.fillRect(-4, -4, 8, 8);
+      cCtx.strokeRect(-4, -4, 8, 8);
+      cCtx.restore();
+
+      if (!info.inGamut) {
+        cCtx.save();
+        cCtx.translate(mx, my);
+        cCtx.fillStyle = "#38bdf8";
+        cCtx.strokeStyle = "#ffffff";
+        cCtx.lineWidth = 1.5;
+        cCtx.fillRect(-4.5, -4.5, 9, 9);
+        cCtx.strokeRect(-4.5, -4.5, 9, 9);
+        cCtx.restore();
+      }
+
+      cCtx.fillStyle = "#cbd5e1";
+      cCtx.font = "600 11px system-ui, sans-serif";
+      cCtx.fillText("R", srgbTri[0][0] + 6, srgbTri[0][1] + 4);
+      cCtx.fillText("G", srgbTri[1][0] - 4, srgbTri[1][1] - 7);
+      cCtx.fillText("B", srgbTri[2][0] - 13, srgbTri[2][1] + 4);
+    }
+
+    function drawOklch(info) {
+      currentOklchInfo = info;
+      const sliceL = info.baseOklab[0];
+      if (oklch3dCheckbox.checked) {
+        oklchCanvas.classList.add("is-3d");
+        oklchTopViewButton.hidden = false;
+        oklchTitle.textContent = "Oklch Gamut + L Slice";
+        oklchHint.textContent = `L slice ${sliceL.toFixed(3)} · drag dot to move, elsewhere to rotate`;
+        drawOklchGamut3d(info, sliceL);
+        return;
+      }
+
+      oklchCanvas.classList.remove("is-3d");
+      oklchTopViewButton.hidden = true;
+      oklchTitle.textContent = "Oklch (a, b) Slice";
+      oklchHint.textContent = "Fixed Oklch L slice · drag selected dot to move";
+      drawOklchSlice(info);
+    }
+
+    function drawOklchSlice(info) {
+      const center = SIZE / 2;
+      const radius = center - 38;
+      const maxChroma = OKLCH_MAX_CHROMA;
+      const L = info.baseOklab[0];
+      const image = oCtx.createImageData(SIZE, SIZE);
+
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          const dx = x - center;
+          const dy = center - y;
+          const chroma = Math.hypot(dx, dy) / radius * maxChroma;
+          const index = (y * SIZE + x) * 4;
+
+          if (chroma > maxChroma) {
+            image.data[index + 3] = 0;
+            continue;
+          }
+
+          const angle = Math.atan2(dy, dx);
+          const a = chroma * Math.cos(angle);
+          const b = chroma * Math.sin(angle);
+          const [lr, lg, lb] = oklabToLinearSrgb(L, a, b);
+          const inGamut = isLinearInGamut(lr, lg, lb);
+          const dim = !inGamut && shadeOogCheckbox.checked ? 0.55 : 1;
+          image.data[index] = Math.round(linearToSrgb(Math.min(1, Math.max(0, lr))) * 255 * dim);
+          image.data[index + 1] = Math.round(linearToSrgb(Math.min(1, Math.max(0, lg))) * 255 * dim);
+          image.data[index + 2] = Math.round(linearToSrgb(Math.min(1, Math.max(0, lb))) * 255 * dim);
+          image.data[index + 3] = 255;
+        }
+      }
+
+      oCtx.putImageData(image, 0, 0);
+
+      oCtx.beginPath();
+      for (let degree = 0; degree <= 360; degree++) {
+        const angle = degree * Math.PI / 180;
+        let low = 0;
+        let high = maxChroma;
+        for (let i = 0; i < 16; i++) {
+          const chroma = (low + high) / 2;
+          const [lr, lg, lb] = oklabToLinearSrgb(
+            L,
+            chroma * Math.cos(angle),
+            chroma * Math.sin(angle)
+          );
+          if (isLinearInGamut(lr, lg, lb)) low = chroma;
+          else high = chroma;
+        }
+        const px = center + Math.cos(angle) * low / maxChroma * radius;
+        const py = center - Math.sin(angle) * low / maxChroma * radius;
+        if (degree === 0) oCtx.moveTo(px, py);
+        else oCtx.lineTo(px, py);
+      }
+      oCtx.closePath();
+      oCtx.strokeStyle = "#ffffff";
+      oCtx.lineWidth = 2;
+      oCtx.stroke();
+
+      const drawMarker = (a, b, color, shape) => {
+        oCtx.save();
+        oCtx.translate(center + a / maxChroma * radius, center - b / maxChroma * radius);
+        if (shape === "diamond") oCtx.rotate(Math.PI / 4);
+        oCtx.beginPath();
+        if (shape === "circle") oCtx.arc(0, 0, 5, 0, Math.PI * 2);
+        else oCtx.rect(-4, -4, 8, 8);
+        oCtx.fillStyle = color;
+        oCtx.fill();
+        oCtx.strokeStyle = "#ffffff";
+        oCtx.lineWidth = 1.5;
+        oCtx.stroke();
+        oCtx.restore();
+      };
+
+      drawMarker(info.baseOklab[1], info.baseOklab[2], "#111111", "circle");
+      drawMarker(info.compOklab[1], info.compOklab[2], "#fb7185", "diamond");
+      drawMarker(info.mappedOklab[1], info.mappedOklab[2], "#38bdf8", "square");
+
+      oCtx.fillStyle = "#cbd5e1";
+      oCtx.font = "600 11px system-ui, sans-serif";
+      oCtx.textAlign = "center";
+      oCtx.fillText(`Oklch lightness L = ${L.toFixed(3)}`, center, 20);
+      oCtx.fillText("+a", SIZE - 20, center - 8);
+      oCtx.fillText("-a", 20, center - 8);
+      oCtx.fillText("+b", center + 10, 34);
+      oCtx.fillText("-b", center + 10, SIZE - 14);
+    }
+
+    function projectOklch3d(L, a, b, sliceL) {
+      const center = SIZE / 2;
+      const cosYaw = Math.cos(oklchYaw);
+      const sinYaw = Math.sin(oklchYaw);
+      const cosPitch = Math.cos(oklchPitch);
+      const sinPitch = Math.sin(oklchPitch);
+      const x = a * cosYaw - b * sinYaw;
+      const y = a * sinYaw + b * cosYaw;
+      const z = (L - sliceL / 2) * 0.76;
+      const vertical = y * sinPitch + z * cosPitch;
+      const depth = y * cosPitch - z * sinPitch;
+      return [center + x * OKLCH_3D_SCALE, center - vertical * OKLCH_3D_SCALE, depth];
+    }
+
+    function drawOklchGamut3d(info, sliceL) {
+      const center = SIZE / 2;
+      const hueSteps = 56;
+      const lightnessSteps = 20;
+      const maxChroma = OKLCH_MAX_CHROMA;
+      const gamutMaxL = sliceL;
+
+      oCtx.clearRect(0, 0, SIZE, SIZE);
+      oCtx.fillStyle = "#13161c";
+      oCtx.fillRect(0, 0, SIZE, SIZE);
+
+      function project(L, a, b) {
+        return projectOklch3d(L, a, b, gamutMaxL);
+      }
+
+      function srgbHex(r, g, b) {
+        return `rgb(${Math.round(Math.min(1, Math.max(0, r)) * 255)}, ${Math.round(Math.min(1, Math.max(0, g)) * 255)}, ${Math.round(Math.min(1, Math.max(0, b)) * 255)})`;
+      }
+
+      function oklabVertex(L, hue, chroma) {
+        const a = chroma * Math.cos(hue);
+        const b = chroma * Math.sin(hue);
+        const linear = oklabToLinearSrgb(L, a, b);
+        return {
+          L, a, b,
+          color: srgbHex(
+            linearToSrgb(linear[0]),
+            linearToSrgb(linear[1]),
+            linearToSrgb(linear[2])
+          ),
+          point: project(L, a, b)
+        };
+      }
+
+      const gamutRings = [];
+      for (let li = 0; li <= lightnessSteps; li++) {
+        const L = gamutMaxL * li / lightnessSteps;
+        const ring = [];
+        for (let hi = 0; hi <= hueSteps; hi++) {
+          const hue = 2 * Math.PI * hi / hueSteps;
+          let low = 0;
+          let high = maxChroma;
+          for (let i = 0; i < 15; i++) {
+            const chroma = (low + high) / 2;
+            const [lr, lg, lb] = oklabToLinearSrgb(L, chroma * Math.cos(hue), chroma * Math.sin(hue));
+            if (isLinearInGamut(lr, lg, lb, 1e-5)) low = chroma;
+            else high = chroma;
+          }
+          ring.push(oklabVertex(L, hue, low));
+        }
+        gamutRings.push(ring);
+      }
+
+      const gamutFaces = [];
+      for (let li = 0; li < lightnessSteps; li++) {
+        for (let hi = 0; hi < hueSteps; hi++) {
+          const vertices = [
+            gamutRings[li][hi],
+            gamutRings[li][hi + 1],
+            gamutRings[li + 1][hi + 1],
+            gamutRings[li + 1][hi]
+          ];
+          gamutFaces.push({
+            vertices,
+            depth: vertices.reduce((sum, vertex) => sum + vertex.point[2], 0) / vertices.length
+          });
+        }
+      }
+      gamutFaces.sort((a, b) => a.depth - b.depth);
+
+      oCtx.save();
+      oCtx.globalAlpha = 0.25;
+      for (const face of gamutFaces) {
+        oCtx.beginPath();
+        oCtx.moveTo(face.vertices[0].point[0], face.vertices[0].point[1]);
+        for (let i = 1; i < face.vertices.length; i++) {
+          oCtx.lineTo(face.vertices[i].point[0], face.vertices[i].point[1]);
+        }
+        oCtx.closePath();
+        oCtx.fillStyle = face.vertices[0].color;
+        oCtx.fill();
+      }
+      oCtx.restore();
+
+      oCtx.strokeStyle = "rgba(226, 232, 240, 0.24)";
+      oCtx.lineWidth = 0.8;
+      for (let li = 0; li <= lightnessSteps; li += 2) {
+        oCtx.beginPath();
+        gamutRings[li].forEach((vertex, index) => {
+          if (index === 0) oCtx.moveTo(vertex.point[0], vertex.point[1]);
+          else oCtx.lineTo(vertex.point[0], vertex.point[1]);
+        });
+        oCtx.stroke();
+      }
+      for (let hi = 0; hi < hueSteps; hi += 4) {
+        oCtx.beginPath();
+        gamutRings.forEach((ring, index) => {
+          const point = ring[hi].point;
+          if (index === 0) oCtx.moveTo(point[0], point[1]);
+          else oCtx.lineTo(point[0], point[1]);
+        });
+        oCtx.stroke();
+      }
+
+      const sliceRing = gamutRings[lightnessSteps];
+      const sliceCenter = project(gamutMaxL, 0, 0);
+      const neutralLinear = oklabToLinearSrgb(gamutMaxL, 0, 0);
+      const neutralColor = srgbHex(
+        linearToSrgb(neutralLinear[0]),
+        linearToSrgb(neutralLinear[1]),
+        linearToSrgb(neutralLinear[2])
+      );
+      const sliceFaces = [];
+      for (let hi = 0; hi < hueSteps; hi++) {
+        const first = sliceRing[hi];
+        const second = sliceRing[hi + 1];
+        const midHue = 2 * Math.PI * (hi + 0.5) / hueSteps;
+        const midChroma = (Math.hypot(first.a, first.b) + Math.hypot(second.a, second.b)) / 2;
+        const midLinear = oklabToLinearSrgb(
+          gamutMaxL,
+          midChroma * Math.cos(midHue),
+          midChroma * Math.sin(midHue)
+        );
+        sliceFaces.push({
+          first,
+          second,
+          depth: (first.point[2] + second.point[2] + sliceCenter[2]) / 3,
+          color: srgbHex(
+            linearToSrgb(midLinear[0]),
+            linearToSrgb(midLinear[1]),
+            linearToSrgb(midLinear[2])
+          )
+        });
+      }
+      sliceFaces.sort((a, b) => a.depth - b.depth);
+      oCtx.save();
+      oCtx.globalAlpha = 0.82;
+      for (const face of sliceFaces) {
+        const gradient = oCtx.createLinearGradient(
+          sliceCenter[0],
+          sliceCenter[1],
+          (face.first.point[0] + face.second.point[0]) / 2,
+          (face.first.point[1] + face.second.point[1]) / 2
+        );
+        gradient.addColorStop(0, neutralColor);
+        gradient.addColorStop(1, face.color);
+        oCtx.beginPath();
+        oCtx.moveTo(sliceCenter[0], sliceCenter[1]);
+        oCtx.lineTo(face.first.point[0], face.first.point[1]);
+        oCtx.lineTo(face.second.point[0], face.second.point[1]);
+        oCtx.closePath();
+        oCtx.fillStyle = gradient;
+        oCtx.fill();
+      }
+      oCtx.restore();
+
+      for (let hi = 0; hi < hueSteps; hi += 4) {
+        oCtx.beginPath();
+        oCtx.moveTo(sliceCenter[0], sliceCenter[1]);
+        oCtx.lineTo(sliceRing[hi].point[0], sliceRing[hi].point[1]);
+        oCtx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+        oCtx.lineWidth = 0.8;
+        oCtx.stroke();
+      }
+
+      oCtx.beginPath();
+      sliceRing.forEach((vertex, index) => {
+        if (index === 0) oCtx.moveTo(vertex.point[0], vertex.point[1]);
+        else oCtx.lineTo(vertex.point[0], vertex.point[1]);
+      });
+      oCtx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      oCtx.lineWidth = 2;
+      oCtx.stroke();
+
+      const projectColorMarker = (lab, color, shape) => {
+        const point = project(gamutMaxL, lab[1], lab[2]);
+        oCtx.save();
+        oCtx.translate(point[0], point[1]);
+        if (shape === "diamond") oCtx.rotate(Math.PI / 4);
+        oCtx.beginPath();
+        if (shape === "circle") oCtx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        else oCtx.rect(-4.5, -4.5, 9, 9);
+        oCtx.fillStyle = color;
+        oCtx.fill();
+        oCtx.strokeStyle = "#ffffff";
+        oCtx.lineWidth = 1.8;
+        oCtx.stroke();
+        oCtx.restore();
+      };
+
+      const basePoint = project(gamutMaxL, info.baseOklab[1], info.baseOklab[2]);
+      const rawComplementPoint = project(gamutMaxL, info.compOklab[1], info.compOklab[2]);
+      const mappedPoint = project(gamutMaxL, info.mappedOklab[1], info.mappedOklab[2]);
+      oCtx.save();
+      oCtx.beginPath();
+      oCtx.moveTo(basePoint[0], basePoint[1]);
+      oCtx.lineTo(rawComplementPoint[0], rawComplementPoint[1]);
+      oCtx.setLineDash([4, 3]);
+      oCtx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      oCtx.lineWidth = 1.4;
+      oCtx.stroke();
+      if (!info.inGamut) {
+        oCtx.beginPath();
+        oCtx.moveTo(rawComplementPoint[0], rawComplementPoint[1]);
+        oCtx.lineTo(mappedPoint[0], mappedPoint[1]);
+        oCtx.setLineDash([]);
+        oCtx.strokeStyle = "#38bdf8";
+        oCtx.lineWidth = 1.6;
+        oCtx.stroke();
+      }
+      oCtx.restore();
+      projectColorMarker(info.compOklab, "#fb7185", "diamond");
+      projectColorMarker(info.mappedOklab, "#38bdf8", "square");
+      projectColorMarker(info.baseOklab, "#111111", "circle");
+
+      const axisOrigin = project(0, 0, 0);
+      const topView = Math.abs(Math.cos(oklchPitch)) < 1e-4;
+      const axes = [
+        ...(topView ? [] : [{ end: project(gamutMaxL, 0, 0), label: `L=${gamutMaxL.toFixed(2)}` }]),
+        { end: project(0, 0.35, 0), label: "+a" },
+        { end: project(0, 0, 0.35), label: "+b" }
+      ];
+      oCtx.strokeStyle = "rgba(226, 232, 240, 0.7)";
+      oCtx.fillStyle = "#e2e8f0";
+      oCtx.font = "600 12px system-ui, sans-serif";
+      oCtx.textAlign = "center";
+      for (const axis of axes) {
+        oCtx.beginPath();
+        oCtx.moveTo(axisOrigin[0], axisOrigin[1]);
+        oCtx.lineTo(axis.end[0], axis.end[1]);
+        oCtx.stroke();
+        oCtx.fillText(axis.label, axis.end[0], axis.end[1] - 8);
+      }
+      if (topView) {
+        oCtx.beginPath();
+        oCtx.arc(axisOrigin[0], axisOrigin[1], 4, 0, Math.PI * 2);
+        oCtx.fillStyle = "#ffffff";
+        oCtx.fill();
+      } else {
+        oCtx.fillText("0", axisOrigin[0] - 10, axisOrigin[1] + 14);
+      }
+      oCtx.fillStyle = "#ffffff";
+      oCtx.font = "600 11px system-ui, sans-serif";
+      oCtx.textAlign = "left";
+      const topViewLabel = topView ? " · top view along +L" : "";
+      oCtx.fillText(`Oklch L ${gamutMaxL.toFixed(3)}${topViewLabel} · drag dot to move, elsewhere to rotate`, 16, 22);
+    }
+
+    // --- Direct Hex & RGB Input Handlers ---
+
+    function applyRgb255(r255, g255, b255) {
+      const r = Math.min(255, Math.max(0, r255)) / 255;
+      const g = Math.min(255, Math.max(0, g255)) / 255;
+      const b = Math.min(255, Math.max(0, b255)) / 255;
+
+      const [h, s, l] = srgbToHsl(r, g, b);
+      selectedHue = h;
+      selectedSat = s;
+      // Keep lightness slider within [1%, 99%] so slice always has chromatic range
+      const clampedL = Math.min(0.99, Math.max(0.01, l));
+      lightnessSlider.value = Math.round(clampedL * 100);
+      lightnessVal.textContent = `${Math.round(clampedL * 100)}%`;
+
+      drawAll();
+    }
+
+    hexInput.addEventListener("input", () => {
+      let raw = hexInput.value.trim();
+      if (!raw.startsWith("#")) raw = "#" + raw;
+      const match3 = /^#([0-9a-fA-F]{3})$/.exec(raw);
+      const match6 = /^#([0-9a-fA-F]{6})$/.exec(raw);
+
+      if (match6) {
+        hexInput.classList.remove("invalid");
+        const hex = match6[1];
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        applyRgb255(r, g, b);
+      } else if (match3) {
+        hexInput.classList.remove("invalid");
+        const hex = match3[1];
+        const r = parseInt(hex[0] + hex[0], 16);
+        const g = parseInt(hex[1] + hex[1], 16);
+        const b = parseInt(hex[2] + hex[2], 16);
+        applyRgb255(r, g, b);
+      } else {
+        hexInput.classList.add("invalid");
+      }
+    });
+
+    hexInput.addEventListener("blur", () => {
+      hexInput.classList.remove("invalid");
+      drawAll();
+    });
+
+    function onRgbNumberInput() {
+      const r = Number(rInput.value);
+      const g = Number(gInput.value);
+      const b = Number(bInput.value);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        applyRgb255(r, g, b);
+      }
+    }
+
+    rInput.addEventListener("input", onRgbNumberInput);
+    gInput.addEventListener("input", onRgbNumberInput);
+    bInput.addEventListener("input", onRgbNumberInput);
+
+    // --- Canvas Pointer Interaction ---
+
+    function handleWheelPointer(e) {
+      const rect = wheelCanvas.getBoundingClientRect();
+      const scale = SIZE / rect.width;
+      const x = (e.clientX - rect.left) * scale;
+      const y = (e.clientY - rect.top) * scale;
+
+      const dx = x - W_CENTER;
+      const dy = W_CENTER - y;
+      selectedSat = Math.min(1, Math.hypot(dx, dy) / W_RADIUS);
+      let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      selectedHue = deg;
+
+      drawAll();
+    }
+
+    function handleCiePointer(e) {
+      const rect = cieCanvas.getBoundingClientRect();
+      const scale = SIZE / rect.width;
+      const px = (e.clientX - rect.left) * scale;
+      const py = (e.clientY - rect.top) * scale;
+
+      const [x, y] = canvasToXy(px, py);
+      const [lr, lg, lb] = xyToLinearSrgb(x, y);
+      const maxLin = Math.max(lr, lg, lb);
+
+      if (lr >= -1e-4 && lg >= -1e-4 && lb >= -1e-4 && maxLin > 1e-6) {
+        const l = Number(lightnessSlider.value) / 100;
+        const scaleFactor = l / maxLin;
+        const sr = linearToSrgb(Math.min(1, Math.max(0, lr * scaleFactor)));
+        const sg = linearToSrgb(Math.min(1, Math.max(0, lg * scaleFactor)));
+        const sb = linearToSrgb(Math.min(1, Math.max(0, lb * scaleFactor)));
+
+        const [h, s] = srgbToHsl(sr, sg, sb);
+        selectedHue = h;
+        selectedSat = s;
+        drawAll();
+      }
+    }
+
+    function bindCanvasDrag(canvas, handler) {
+      let dragging = false;
+      canvas.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        canvas.setPointerCapture(e.pointerId);
+        handler(e);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (dragging) handler(e);
+      });
+      canvas.addEventListener("pointerup", () => {
+        dragging = false;
+      });
+    }
+
+    bindCanvasDrag(wheelCanvas, handleWheelPointer);
+    bindCanvasDrag(cieCanvas, handleCiePointer);
+
+    lightnessSlider.addEventListener("input", () => {
+      lightnessVal.textContent = `${lightnessSlider.value}%`;
+      drawAll();
+    });
+
+    shadeOogCheckbox.addEventListener("change", drawAll);
+    oklch3dCheckbox.addEventListener("change", drawAll);
+    oklchTopViewButton.addEventListener("click", () => {
+      oklchPitch = Math.PI / 2;
+      drawAll();
+    });
+
+    let rotatingOklch = false;
+    let movingOklchColor = false;
+    let dragOklchL = 0;
+    let previousPointerX = 0;
+    let previousPointerY = 0;
+
+    function getOklchCanvasPosition(e) {
+      const rect = oklchCanvas.getBoundingClientRect();
+      const scale = SIZE / rect.width;
+      return [(e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale];
+    }
+
+    function getOklchMarkerPosition(info) {
+      const [L, a, b] = info.baseOklab;
+      if (oklch3dCheckbox.checked) return projectOklch3d(L, a, b, L);
+      const center = SIZE / 2;
+      const radius = center - 38;
+      return [
+        center + a / OKLCH_MAX_CHROMA * radius,
+        center - b / OKLCH_MAX_CHROMA * radius
+      ];
+    }
+
+    function moveSelectedColorToOklchPoint(px, py) {
+      const center = SIZE / 2;
+      let a;
+      let b;
+      if (oklch3dCheckbox.checked) {
+        const x = (px - center) / OKLCH_3D_SCALE;
+        const vertical = (center - py) / OKLCH_3D_SCALE;
+        const z = (dragOklchL - dragOklchL / 2) * 0.76;
+        const sinPitch = Math.sin(oklchPitch);
+        const safeSinPitch = Math.abs(sinPitch) < 0.05
+          ? (sinPitch < 0 ? -0.05 : 0.05)
+          : sinPitch;
+        const y = (vertical - z * Math.cos(oklchPitch)) / safeSinPitch;
+        a = x * Math.cos(oklchYaw) + y * Math.sin(oklchYaw);
+        b = -x * Math.sin(oklchYaw) + y * Math.cos(oklchYaw);
+      } else {
+        const radius = center - 38;
+        a = (px - center) / radius * OKLCH_MAX_CHROMA;
+        b = (center - py) / radius * OKLCH_MAX_CHROMA;
+      }
+
+      const gamutMapped = gamutMapOklabChroma(dragOklchL, a, b);
+      const srgb = toRgb255(gamutMapped.linear.map((channel) =>
+        Math.min(1, Math.max(0, linearToSrgb(channel)))
+      ));
+      applyRgb255(...srgb);
+    }
+
+    oklchCanvas.addEventListener("pointerdown", (e) => {
+      if (!currentOklchInfo) return;
+      const [px, py] = getOklchCanvasPosition(e);
+      const [markerX, markerY] = getOklchMarkerPosition(currentOklchInfo);
+      const onSelectedColor = Math.hypot(px - markerX, py - markerY) <= 14;
+      if (onSelectedColor) {
+        movingOklchColor = true;
+        dragOklchL = currentOklchInfo.baseOklab[0];
+      } else if (oklch3dCheckbox.checked) {
+        rotatingOklch = true;
+      } else {
+        return;
+      }
+      previousPointerX = e.clientX;
+      previousPointerY = e.clientY;
+      oklchCanvas.classList.add("dragging");
+      oklchCanvas.setPointerCapture(e.pointerId);
+    });
+    oklchCanvas.addEventListener("pointermove", (e) => {
+      if (movingOklchColor) {
+        const [px, py] = getOklchCanvasPosition(e);
+        moveSelectedColorToOklchPoint(px, py);
+        return;
+      }
+      if (!rotatingOklch) {
+        if (!oklch3dCheckbox.checked && currentOklchInfo) {
+          const [px, py] = getOklchCanvasPosition(e);
+          const [markerX, markerY] = getOklchMarkerPosition(currentOklchInfo);
+          oklchCanvas.classList.toggle("point-hovered", Math.hypot(px - markerX, py - markerY) <= 14);
+        }
+        return;
+      }
+      oklchYaw += (e.clientX - previousPointerX) * 0.01;
+      oklchPitch = Math.min(Math.PI / 2, Math.max(-Math.PI / 2, oklchPitch + (e.clientY - previousPointerY) * 0.01));
+      previousPointerX = e.clientX;
+      previousPointerY = e.clientY;
+      drawAll();
+    });
+    const stopOklchInteraction = () => {
+      rotatingOklch = false;
+      movingOklchColor = false;
+      oklchCanvas.classList.remove("dragging");
+    };
+    oklchCanvas.addEventListener("pointerup", stopOklchInteraction);
+    oklchCanvas.addEventListener("pointercancel", stopOklchInteraction);
+    oklchCanvas.addEventListener("pointerleave", () => {
+      if (!movingOklchColor && !rotatingOklch) oklchCanvas.classList.remove("point-hovered");
+    });
+
+    drawAll();
+  </script>
+</body>
+</html>
