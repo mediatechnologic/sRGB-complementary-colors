@@ -1,11 +1,12 @@
 # sRGB-complementary-colors
 
-https://github.com/mediatechnologic/sRGB-complementary-colors/blob/main/srgb-complementary-color_v007_v20261203.png
-
-Short description: 
+## Short description: 
 sRGB complementary colors in sRGB-Color-Wheel, CIE 1931 diagram and Oklch color space.
 
-Long description:
+## A screenshot of the interactive html tool is availabe in the file:
+srgb-complementary-color_v007_v20261203.png
+
+## Long description:
 A complementary color to a certain color given with sRGB coordinates (r, g, b) can be roughly estimated with (1-r, 1-g, 1-b).
 However this is first of all not correct, because the gamma-curve coded sRGB coordinates first have to be linearized.
 And in addition the perceived lightness of the human eye is highly dependant on the color itself.
