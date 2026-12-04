@@ -23,6 +23,9 @@ Move the HSL slider and you see in all diagrams what happens to the border
 of out-of-gamut complementary colors.
 
 
++ [https://discuss.pixls.us/t/color-harmony-with-srgb](https://discuss.pixls.us/t/color-harmony-with-srgb)
++ (https://discuss.pixls.us/t/color-harmony-with-ryb)[https://discuss.pixls.us/t/color-harmony-with-ryb]
+
 I hope this html tool is self eplaining.
 Thank you for any feedback.
 
