@@ -27,7 +27,7 @@ Please see also the discussions and my contributions at pixls.us forum:
 + [https://discuss.pixls.us/t/color-harmony-with-srgb](https://discuss.pixls.us/t/color-harmony-with-srgb)
 + [https://discuss.pixls.us/t/color-harmony-with-ryb](https://discuss.pixls.us/t/color-harmony-with-ryb)
 
-I hope this html tool is self eplaining.
+I hope this html tool is self explaining.
 Thank you for any feedback.
 
 Rudolf Eyberg (Last update: 2026-12-04)
