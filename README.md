@@ -6,14 +6,11 @@ The interactive HTML file is for download and can be used locally without intern
 A static screenshot of the interactive HTML tool is availabe in the PNG file.
 
 ## Long description:
-A complementary color to a certain color #1 given with RGB coordinates (r, g, b) can be roughly estimated with (1-r, 1-g, 1-b). 
-<br>This very rough and incorrect and visible as color #4 in the tool. 
+A complementary color to a certain color #1 given with RGB coordinates (r, g, b) can be roughly estimated with (1-r, 1-g, 1-b). This very rough and incorrect and visible as color #4 in the tool. 
 <br><br>
-However this is first of all not correct, because the gamma-curve coded sRGB coordinates have to be linearized before any addition. 
-<br>Visible as color #5 in the tool.
+However this is first of all not correct, because the gamma-curve coded sRGB coordinates have to be linearized before any addition. Visible as color #5 in the tool.
 <br><br>
-And in addition the perceived lightness of the human eye is highly dependant on the color itself. 
-<br>With this the complementary color can not be created by simple geometry methods in the color wheel or in the CIE 1931 diagram. 
+And in addition the perceived lightness of the human eye is highly dependant on the color itself. With this the complementary color can not be created by simple geometry methods in the color wheel or in the CIE 1931 diagram. 
 <br><br>
 A much better color space for this is Oklch (or historically Munsell, CIElab and others). 
 <br>But this results in the fact, that not for all RGB colors a correct complementary color does exist.
